@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
@@ -15,7 +16,23 @@ export const metadata: Metadata = {
  * Payment-gated destination. The actual goal-planning experience can be mounted
  * here when its product screens are ready; access is checked on the server.
  */
-export default async function GoalPlanningPage() {
+export default function GoalPlanningPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="mx-auto flex min-h-[70vh] w-full max-w-2xl items-center justify-center px-5 py-16 text-center">
+          <p role="status" className="text-sm text-auth-mu">
+            Checking your access…
+          </p>
+        </main>
+      }
+    >
+      <GoalPlanningContent />
+    </Suspense>
+  );
+}
+
+async function GoalPlanningContent() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user) redirect("/auth/login");
