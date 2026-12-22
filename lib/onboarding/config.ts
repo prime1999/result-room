@@ -51,7 +51,9 @@ export function stepIndex(id: OnboardingStepId) {
 }
 
 /** The step a returning user lands on (falls back to the first one). */
-export function resolveStartStep(saved: string | null | undefined): OnboardingStepId {
+export function resolveStartStep(
+  saved: string | null | undefined,
+): OnboardingStepId {
   return isStepId(saved) ? saved : STEP_IDS[0];
 }
 
