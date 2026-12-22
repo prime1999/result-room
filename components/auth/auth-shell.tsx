@@ -79,7 +79,7 @@ export function AuthShell({
       <footer
         className={`text-center text-xs text-auth-mu max-md:hidden ${wide ? "[@media(max-height:760px)]:hidden" : ""}`}
       >
-        &copy; {new Date().getFullYear()} uprix. All rights reserved.
+        &copy; 2026 uprix. All rights reserved.
       </footer>
     </div>
   );
