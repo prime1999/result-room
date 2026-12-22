@@ -45,7 +45,13 @@ export default function Home() {
                 }
               />
               <ResultRoomPricing />
-              <ResultRoomComparison />
+              <ResultRoomComparison
+                roomButton={
+                  <Suspense fallback={<RoomButtonFallback />}>
+                    <RoomButton />
+                  </Suspense>
+                }
+              />
               <ResultRoomFaq />
             </main>
             <Footer />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ChevronDown, CircleCheck, CircleMinus } from "lucide-react";
 
 // [feature, in 2.0, in 3.0]. "None" and "Not connected" get a minus icon
@@ -68,7 +68,11 @@ const ROWS: [string, string, string][] = [
 const PREVIEW = 6;
 const COLS = "md:grid-cols-[1.1fr_1fr_1.6fr]";
 
-export default function ResultRoomComparison() {
+export default function ResultRoomComparison({
+  roomButton,
+}: {
+  roomButton: ReactNode;
+}) {
   const [all, setAll] = useState(false);
 
   const renderRow = ([feature, before, after]: [string, string, string]) => {
@@ -227,6 +231,7 @@ export default function ResultRoomComparison() {
             One thing hasn’t changed: you still have to show up.
           </span>
         </p>
+        <div className="mt-6 flex justify-center">{roomButton}</div>
       </div>
     </section>
   );
