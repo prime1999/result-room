@@ -1,30 +1,37 @@
 "use client";
 
-import { cn } from "@/lib/utils";
-import { createClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  AuthAlert,
+  AuthCard,
+  AuthField,
+  AuthFooterText,
+  AuthHeading,
+  AuthSubmit,
+  authAltLink,
+  authLink,
+  friendlyAuthError,
+} from "@/components/auth/ui";
 
-export function LoginForm({
-  className,
-  ...props
-}: React.ComponentPropsWithoutRef<"div">) {
+const EMAIL_KEY = "rr-remember-email";
+
+export function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
+
+  // "Remember me" keeps your email filled in on this device.
+  useEffect(() => {
+    const saved = localStorage.getItem(EMAIL_KEY);
+    if (saved) setEmail(saved);
+  }, []);
 
   const handleLogin = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -37,74 +44,85 @@ export function LoginForm({
         email,
         password,
       });
-      if (error) throw error;
-      // Update this route to redirect to an authenticated route. The user already has an active session.
+      if (error) {
+        // Account exists but the email was never verified -> send them to verification.
+        if (error.message.toLowerCase().includes("email not confirmed")) {
+          router.push(
+            `/auth/sign-up-success?email=${encodeURIComponent(email)}`,
+          );
+          return;
+        }
+        throw error;
+      }
+      if (remember) localStorage.setItem(EMAIL_KEY, email);
+      else localStorage.removeItem(EMAIL_KEY);
       router.push("/protected");
-    } catch (error: unknown) {
-      setError(error instanceof Error ? error.message : "An error occurred");
+    } catch (err: unknown) {
+      setError(
+        friendlyAuthError(
+          err instanceof Error ? err.message : "An error occurred",
+        ),
+      );
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-2xl">Login</CardTitle>
-          <CardDescription>
-            Enter your email below to login to your account
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleLogin}>
-            <div className="flex flex-col gap-6">
-              <div className="grid gap-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="m@example.com"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </div>
-              <div className="grid gap-2">
-                <div className="flex items-center">
-                  <Label htmlFor="password">Password</Label>
-                  <Link
-                    href="/auth/forgot-password"
-                    className="ml-auto inline-block text-sm underline-offset-4 hover:underline"
-                  >
-                    Forgot your password?
-                  </Link>
-                </div>
-                <Input
-                  id="password"
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </div>
-              {error && <p className="text-sm text-red-500">{error}</p>}
-              <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? "Logging in..." : "Login"}
-              </Button>
-            </div>
-            <div className="mt-4 text-center text-sm">
-              Don&apos;t have an account?{" "}
-              <Link
-                href="/auth/sign-up"
-                className="underline underline-offset-4"
-              >
-                Sign up
-              </Link>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+    <AuthCard>
+      <AuthHeading
+        title="Welcome back"
+        subtitle="Get back in to your workspace."
+      />
+      {error && <AuthAlert>{error}</AuthAlert>}
+      <form onSubmit={handleLogin} noValidate={false}>
+        <AuthField
+          id="email"
+          label="Your email"
+          type="email"
+          autoComplete="email"
+          placeholder="you@email.com"
+          value={email}
+          onChange={setEmail}
+          error={!!error}
+        />
+        <AuthField
+          id="password"
+          label="Your password"
+          type="password"
+          autoComplete="current-password"
+          placeholder="Your password"
+          value={password}
+          onChange={setPassword}
+          error={!!error}
+        />
+        <div className="mb-5 mt-1 flex items-center justify-between text-[13px]">
+          <label
+            htmlFor="remember"
+            className="flex cursor-pointer items-center gap-2 text-auth-tx"
+          >
+            <Checkbox
+              id="remember"
+              checked={remember}
+              onCheckedChange={(v) => setRemember(v === true)}
+              className="h-[18px] w-[18px] rounded-md border-auth-bd/20 data-[state=checked]:border-auth-pr data-[state=checked]:bg-auth-pr data-[state=checked]:text-white"
+            />
+            Remember me
+          </label>
+          <Link href="/auth/forgot-password" className={authLink}>
+            Forgot password?
+          </Link>
+        </div>
+        <AuthSubmit loading={isLoading}>
+          {isLoading ? "Logging in..." : "Log in"}
+        </AuthSubmit>
+      </form>
+      <AuthFooterText>
+        <p>Already have an account? </p>
+        <Link href="/auth/sign-up" className={authAltLink}>
+          Sign up instead
+        </Link>
+      </AuthFooterText>
+    </AuthCard>
   );
 }

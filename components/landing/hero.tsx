@@ -1,0 +1,78 @@
+import { Suspense } from "react";
+import Image from "next/image";
+import rixHead from "@/public/images/RixHeadshot.png";
+import rix from "@/public/icons/rix.png";
+import { RoomButton, RoomButtonFallback } from "@/components/brand/room-button";
+import { InstallAppButton } from "../pwa/install-app-button";
+import { PhoneHero } from "./phone-hero";
+
+const Hero = () => {
+  return (
+    <main>
+      <div className="flex flex-col lg:flex-row items-center justify-between mx-auto w-11/12">
+        <div className="w-full flex flex-col items-center justify-center text-center lg:items-start lg:text-left">
+          <div className="flex items-center justify-center gap-2 lg:justify-start">
+            <Image src={rixHead} alt="Rix Headshot" width={40} height={40} />
+            <h3 className="pr-4 text-sm text-gray-500">
+              AI Powered Growth Companion
+            </h3>
+          </div>
+
+          <h1 className="text-4xl md:text-5xl lg:text-6xl leading-tighter tracking-tightest mt-4 font-normal font-heading">
+            You Bring The Ambition,
+            <br />
+          </h1>
+
+          <h1 className="text-4xl md:text-5xl lg:text-6xl leading-tighter tracking-tightest mt-2 font-semibold font-heading">
+            <span className="mr-2">
+              <Image
+                src={rix}
+                alt="Rix Logo"
+                width={100}
+                height={100}
+                className="inline-block lg:hidden"
+              />
+              <Image
+                src={rix}
+                alt="Rix Logo"
+                width={150}
+                height={150}
+                className="hidden lg:inline-block"
+              />
+            </span>
+            Brings The Structure.
+          </h1>
+
+          <p className="w-full md:w-10/12 lg:w-7/12 my-8 lg:my-12 font-body text-md">
+            Result Room 3.0 is a strict 90-day room. You pick one goal. Rix,
+            your AI buddy, helps you plan it. Then you do the work every single
+            day, and you’re held to it until you get the result.
+          </p>
+
+          <div className="flex flex-wrap items-center justify-center gap-4 lg:justify-start">
+            <InstallAppButton />
+            <Suspense fallback={<RoomButtonFallback />}>
+              <RoomButton />
+            </Suspense>
+          </div>
+
+          <p className="font-heading font-bold text-sm text-gray-800 mt-8">
+            You +{" "}
+            <Image
+              src={rix}
+              alt="Rix Logo"
+              width={30}
+              height={30}
+              className="inline-block"
+            />{" "}
+            = Remarkable Result.
+          </p>
+        </div>
+
+        <PhoneHero className="mx-auto w-full max-w-[420px]" />
+      </div>
+    </main>
+  );
+};
+
+export default Hero;

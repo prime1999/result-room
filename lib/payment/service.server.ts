@@ -1,0 +1,394 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { AppError } from "@/lib/errors";
+import {
+  CURRENCY,
+  PRICING,
+  fromKobo,
+  toKobo,
+  validatePayment,
+  type PaymentOptionId,
+} from "@/lib/payment/config";
+import { getProvider, type PaymentProvider } from "@/lib/payment/provider.server";
+import { createPaymentRepo, type PaymentRepo } from "@/lib/payment/repository.server";
+import {
+  sumSuccessfulKobo,
+  summarize,
+  type PaymentRow,
+  type PaymentSummary,
+} from "@/lib/payment/standing";
+import { getProfileSnapshot } from "@/lib/onboarding/repository.server";
+import { grantResultRoomDriveAccess } from "@/lib/google-drive";
+
+/**
+ * Payment business rules. The user id always comes from the session (or, for a
+ * webhook, from OUR database row for the reference), never from a request body.
+ *
+ * Money rules in one place:
+ *  - every checkout starts as a PENDING row BEFORE the provider is called, so a
+ *    webhook can never arrive for a reference we don't know;
+ *  - a payment only becomes SUCCESSFUL after the provider itself confirms it, with
+ *    the same amount, currency and owner we recorded;
+ *  - settling is idempotent: the redirect, the webhook and a page refresh can all
+ *    run it, in any order, any number of times, with the same end state.
+ */
+
+const MAX_OPEN_CHECKOUTS = 3;
+const OPEN_CHECKOUT_WINDOW_MS = 15 * 60 * 1000;
+const SEAT_RETRIES = 5;
+
+type Deps = { repo?: PaymentRepo; provider?: PaymentProvider };
+
+/**
+ * First successful enrolment unlocks the shared resources. Drive sharing is
+ * retryable: the participant flag is written only after Google confirms success.
+ * A Drive outage must never turn a confirmed payment into a failed payment.
+ */
+async function ensureParticipantBenefits(
+  db: SupabaseClient,
+  repo: PaymentRepo,
+  userId: string,
+) {
+  const participant = await repo.getParticipant(userId);
+  if (!participant || participant.drive_access_granted) return;
+
+  const folderId = process.env.RESULT_ROOM_DRIVE_FOLDER_ID;
+  if (!folderId) {
+    console.error("[payment] RESULT_ROOM_DRIVE_FOLDER_ID is not configured; Drive access remains pending.");
+    return;
+  }
+
+  const { data, error } = await db.auth.admin.getUserById(userId);
+  const email = data?.user?.email;
+  if (error || !email) {
+    console.error("[payment] could not read participant email for Drive sharing:", error?.message);
+    return;
+  }
+
+  try {
+    await grantResultRoomDriveAccess(folderId, email);
+    await repo.markDriveAccessGranted(participant.id);
+  } catch (error) {
+    console.error("[payment] Google Drive sharing failed; it will be retried:", (error as Error)?.message);
+  }
+}
+
+/* ---------- read: where does this person stand? ---------- */
+
+/** How many unsettled payments one page visit may ask the provider about, and how far back. */
+const RECONCILE_MAX = 3;
+const RECONCILE_LOOKBACK_MS = 48 * 60 * 60 * 1000;
+
+/**
+ * Where does this person stand? Before answering, it quietly settles payments that may have
+ * been paid while the person was away (closed the tab, lost signal, the webhook was late):
+ * every recent PENDING payment, and every recent FAILED one (the provider can say "abandoned"
+ * while the person is still inside checkout), is re-checked with the provider.
+ * `confirmedReference` is set when this call just turned one of them into SUCCESSFUL, so the
+ * page can send the person to the success screen. It is null on every later visit.
+ * A provider outage never breaks this call: that payment simply stays as it was.
+ */
+export async function getPaymentStatus(args: { db: SupabaseClient; userId: string } & Deps) {
+  const repo = args.repo ?? createPaymentRepo(args.db);
+  let [rows, participant] = await Promise.all([
+    repo.listForUser(args.userId),
+    repo.getParticipant(args.userId),
+  ]);
+  await ensureParticipantBenefits(args.db, repo, args.userId);
+  participant = await repo.getParticipant(args.userId);
+
+  const now = Date.now();
+  const candidates = rows
+    .filter(
+      (r) =>
+        (r.payment_status === "PENDING" ||
+          // a checkout that never opened was closed by us: nothing to find at the provider
+          (r.payment_status === "FAILED" && !r.metadata?.initializeError)) &&
+        now - Date.parse(r.created_at) < RECONCILE_LOOKBACK_MS,
+    )
+    .slice(0, RECONCILE_MAX); // rows arrive newest first
+
+  let confirmedReference: string | null = null;
+  if (candidates.length > 0) {
+    let provider: PaymentProvider | null = null;
+    try {
+      provider = args.provider ?? getProvider();
+    } catch {
+      provider = null; // payments not configured: nothing to reconcile
+    }
+    if (provider) {
+      for (const r of candidates) {
+        try {
+          const v = await settlePayment({
+            db: args.db,
+            repo,
+            provider,
+            reference: r.provider_reference,
+            userId: args.userId,
+          });
+          if (v.status === "success" && !confirmedReference) confirmedReference = r.provider_reference;
+        } catch (e) {
+          console.warn(`[payment] reconcile skipped ${r.provider_reference}:`, (e as Error)?.message);
+        }
+      }
+      [rows, participant] = await Promise.all([
+        repo.listForUser(args.userId),
+        repo.getParticipant(args.userId),
+      ]);
+      await ensureParticipantBenefits(args.db, repo, args.userId);
+      participant = await repo.getParticipant(args.userId);
+    }
+  }
+
+  return { ...summarize(rows, participant), confirmedReference };
+}
+
+/* ---------- start a checkout ---------- */
+
+export async function initiatePayment(
+  args: {
+    db: SupabaseClient;
+    userId: string;
+    option: PaymentOptionId;
+    amount: number;
+    origin: string;
+  } & Deps,
+) {
+  const { db, userId, option, amount, origin } = args;
+  const repo = args.repo ?? createPaymentRepo(db);
+
+  // payment comes after onboarding
+  const profile = await getProfileSnapshot(db, userId);
+  if (profile.onboarding_status !== "completed") {
+    throw new AppError("onboarding_incomplete", 403, "Finish setting up your profile before paying.");
+  }
+
+  const rows = await repo.listForUser(userId);
+  const paid = fromKobo(sumSuccessfulKobo(rows));
+  if (paid >= PRICING.total) {
+    throw new AppError("already_paid", 409, "Your programme fee is already fully paid.");
+  }
+
+  const problem = validatePayment(option, amount, paid);
+  if (problem) throw new AppError("invalid_amount", 422, problem);
+
+  // stop someone opening many checkouts at once (they could end up paying twice)
+  const now = Date.now();
+  const open = rows.filter(
+    (r) => r.payment_status === "PENDING" && now - Date.parse(r.created_at) < OPEN_CHECKOUT_WINDOW_MS,
+  );
+  if (open.length >= MAX_OPEN_CHECKOUTS) {
+    throw new AppError(
+      "too_many_open_checkouts",
+      429,
+      "You have a few payments still open. Finish or wait for them, then try again.",
+      { retryAfter: 60 },
+    );
+  }
+
+  const provider = args.provider ?? getProvider();
+
+  const { data, error } = await db.auth.admin.getUserById(userId);
+  const email = data?.user?.email;
+  if (error || !email) {
+    console.error("[payment] could not read the user's email:", error?.message);
+    throw new AppError("account_error", 500, "We couldn't read your account. Please try again.");
+  }
+
+  // Paystack allows only letters, digits and - . = in a reference (no underscore)
+  const reference = `rr-${randomUUID().replace(/-/g, "")}`;
+  await repo.insertPending({
+    userId,
+    reference,
+    amountKobo: toKobo(amount),
+    metadata: { option, provider: provider.name, currency: CURRENCY.code, paidBefore: paid },
+  });
+
+  try {
+    const { checkoutUrl } = await provider.initialize({
+      reference,
+      amount,
+      currency: CURRENCY.code,
+      email,
+      callbackUrl: `${origin}/payment/result`,
+      metadata: { userId, option },
+    });
+    return { reference, checkoutUrl };
+  } catch (e) {
+    // the checkout never opened: close our row so it doesn't look like an open payment
+    const row = await repo.findByReference(reference);
+    await repo.transition(reference, ["PENDING"], "FAILED", {
+      metadata: { ...(row?.metadata ?? {}), initializeError: String((e as Error)?.message ?? e) },
+    });
+    if (e instanceof AppError) throw e;
+    console.error("[payment] provider.initialize failed:", e);
+    throw new AppError("payment_provider_error", 502, "We couldn't reach the payment provider. Please try again.");
+  }
+}
+
+/* ---------- settle: the one function everything funnels into ---------- */
+
+export type SettledView = {
+  reference: string;
+  /** "review" = the provider's result didn't match our record; a person must look. */
+  status: "success" | "failed" | "pending" | "reversed" | "review";
+  amount: number;
+  currency: string;
+  paidAt: string | null;
+  option: string | null;
+  summary: PaymentSummary;
+};
+
+const VIEW_STATUS = {
+  SUCCESSFUL: "success",
+  FAILED: "failed",
+  PENDING: "pending",
+  REVERSED: "reversed",
+} as const;
+
+/**
+ * Brings one payment up to date with the provider. `userId` is set when a signed-in
+ * person asks (they may only settle their own); the webhook leaves it out.
+ */
+export async function settlePayment(
+  args: {
+    db: SupabaseClient;
+    reference: string;
+    userId?: string;
+    /** webhook only: also ask the provider about an already-SUCCESSFUL payment, to catch reversals */
+    recheck?: boolean;
+  } & Deps,
+): Promise<SettledView> {
+  const repo = args.repo ?? createPaymentRepo(args.db);
+  let row = await repo.findByReference(args.reference);
+  // same answer for "doesn't exist" and "not yours": no probing other people's references
+  if (!row || (args.userId && row.user_id !== args.userId)) {
+    throw new AppError("payment_not_found", 404, "We couldn't find that payment.");
+  }
+
+  let review = false;
+  // SUCCESSFUL and REVERSED are settled; everything else is asked about again
+  if (row.payment_status === "PENDING" || row.payment_status === "FAILED") {
+    const provider = args.provider ?? getProvider();
+    const result = await provider.verify(row.provider_reference);
+
+    if (result.status === "success") {
+      const matches =
+        toKobo(result.amount) === Number(row.amount_kobo) &&
+        result.currency === CURRENCY.code &&
+        (result.metadata.userId === undefined || result.metadata.userId === row.user_id);
+      if (!matches) {
+        // money moved but not what we recorded: don't guess, flag it for a person
+        console.error(
+          `[payment] MISMATCH for ${row.provider_reference}: recorded ${row.amount_kobo} kobo ${CURRENCY.code}, provider says ${result.amount} ${result.currency}`,
+        );
+        await repo.mergeMetadata(row.provider_reference, {
+          review: true,
+          reviewReason: "provider_result_mismatch",
+          providerAmount: result.amount,
+          providerCurrency: result.currency,
+        });
+        review = true;
+      } else {
+        const done = await repo.transition(row.provider_reference, ["PENDING", "FAILED"], "SUCCESSFUL", {
+          verifiedAt: result.paidAt ?? new Date().toISOString(),
+        });
+        if (done) {
+          const all = await repo.listForUser(row.user_id);
+          if (fromKobo(sumSuccessfulKobo(all)) > PRICING.total) {
+            await repo.mergeMetadata(row.provider_reference, { overpaid: true });
+          }
+        }
+      }
+    } else if (result.status === "failed") {
+      await repo.transition(row.provider_reference, ["PENDING"], "FAILED");
+    }
+    // "pending": nothing to change yet
+    // a webhook may have settled it while we waited: always re-read
+    row = (await repo.findByReference(row.provider_reference)) ?? row;
+  } else if (row.payment_status === "SUCCESSFUL" && args.recheck) {
+    // already paid: ask again only when a webhook arrives (that is how reversals show up),
+    // not on every page refresh
+    const provider = args.provider ?? getProvider();
+    const result = await provider.verify(row.provider_reference).catch(() => null);
+    if (result?.status === "reversed") {
+      await repo.transition(row.provider_reference, ["SUCCESSFUL"], "REVERSED", {
+        metadata: { ...row.metadata, reversedAt: new Date().toISOString() },
+      });
+      row = (await repo.findByReference(row.provider_reference)) ?? row;
+    }
+  }
+
+  if (row.payment_status === "SUCCESSFUL") {
+    await ensureEnrolled(repo, row);
+    await ensureParticipantBenefits(args.db, repo, row.user_id);
+  }
+
+  return buildView(repo, row, review || row.metadata?.review === true);
+}
+
+async function buildView(repo: PaymentRepo, row: PaymentRow, review: boolean): Promise<SettledView> {
+  const [rows, participant] = await Promise.all([
+    repo.listForUser(row.user_id),
+    repo.getParticipant(row.user_id),
+  ]);
+  return {
+    reference: row.provider_reference,
+    status: review && row.payment_status !== "SUCCESSFUL" ? "review" : VIEW_STATUS[row.payment_status],
+    amount: fromKobo(Number(row.amount_kobo)),
+    currency: CURRENCY.code,
+    paidAt: row.verified_at,
+    option: typeof row.metadata?.option === "string" ? (row.metadata.option as string) : null,
+    summary: summarize(rows, participant),
+  };
+}
+
+/* ---------- enrol: give the person a seat ---------- */
+
+/**
+ * Creates the `participants` row once successful payments reach the minimum.
+ * Safe to call repeatedly: if the person is already enrolled it does nothing, and if
+ * a crash left a SUCCESSFUL payment without a participant, the next call repairs it.
+ */
+export async function ensureEnrolled(repo: PaymentRepo, payment: PaymentRow) {
+  const existing = await repo.getParticipant(payment.user_id);
+  if (existing) return existing;
+
+  const rows = await repo.listForUser(payment.user_id);
+  if (fromKobo(sumSuccessfulKobo(rows)) < PRICING.minimum) return null;
+
+  for (let attempt = 0; attempt < SEAT_RETRIES; attempt++) {
+    const seat = (await repo.maxSeat()) + 1;
+    const res = await repo.insertParticipant({ userId: payment.user_id, paymentId: payment.id, seat });
+    if ("row" in res) return res.row;
+    // unique violation: either this person was enrolled by a parallel request, or
+    // someone else took the seat number first
+    const now = await repo.getParticipant(payment.user_id);
+    if (now) return now;
+  }
+  // the payment stays SUCCESSFUL; the next verify or webhook tries again
+  console.error(`[payment] could not allocate a seat for ${payment.user_id} after ${SEAT_RETRIES} tries`);
+  throw new AppError("enrolment_pending", 503, "Your payment is confirmed. We're finishing your enrolment, please check again shortly.");
+}
+
+/* ---------- webhook ---------- */
+
+export async function handleWebhook(
+  args: { db: SupabaseClient; rawBody: string; headers: Headers } & Deps,
+) {
+  const provider = args.provider ?? getProvider();
+  const event = provider.parseWebhook(args.rawBody, args.headers); // throws 401 on a bad signature
+  if (!event) return { handled: false as const };
+  try {
+    // re-verify with the provider: the webhook only tells us WHICH reference to look at
+    await settlePayment({ ...args, provider, reference: event.reference, recheck: true });
+    return { handled: true as const };
+  } catch (e) {
+    if (e instanceof AppError && e.status === 404) {
+      console.warn(`[payment] webhook for unknown reference ${event.reference}`);
+      return { handled: false as const }; // acknowledge so the provider stops retrying
+    }
+    throw e; // 5xx: let the provider retry later
+  }
+}

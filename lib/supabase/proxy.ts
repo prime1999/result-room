@@ -51,8 +51,19 @@ export async function updateSession(request: NextRequest) {
     request.nextUrl.pathname !== "/" &&
     !user &&
     !request.nextUrl.pathname.startsWith("/login") &&
-    !request.nextUrl.pathname.startsWith("/auth")
+    !request.nextUrl.pathname.startsWith("/countdown") &&
+    !request.nextUrl.pathname.startsWith("/auth") &&
+    // the payment provider calls this with no session; the route checks a signature instead
+    request.nextUrl.pathname !== "/api/payment/webhook"
   ) {
+    // API calls get a JSON 401 (a redirect to an HTML page would hide the real status)
+    if (request.nextUrl.pathname.startsWith("/api/")) {
+      return NextResponse.json(
+        { ok: false, error: { code: "unauthenticated", message: "Please log in to continue." } },
+        { status: 401, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
     // no user, potentially respond by redirecting the user to the login page
     const url = request.nextUrl.clone();
     url.pathname = "/auth/login";

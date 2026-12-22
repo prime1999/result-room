@@ -4,6 +4,14 @@
 
 @layer base {
   :root {
+    --font-heading: "Bricolage Grotesque";
+    --font-body: "DM Sans";
+    --landing-ink: #07017b;
+    --landing-muted: #6b7280;
+    --landing-line: #e5e7eb;
+    --landing-sky: #3fa4ff;
+    --landing-white: #ffffff;
+
     --background: 0 0% 100%;
     --foreground: 0 0% 3.9%;
     --card: 0 0% 100%;
@@ -29,9 +37,31 @@
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
     --radius: 0.5rem;
+
+    /* Raw HSL channels so bg-sidebar / text-sidebar-* work with opacity modifiers */
+    --sidebar: 0 0% 98%;
+    --sidebar-foreground: 240 5.3% 26.1%;
+    --sidebar-primary: 240 5.9% 10%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 240 4.8% 95.9%;
+    --sidebar-accent-foreground: 240 5.9% 10%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+
+    --sidebar-width: 16rem;
+    --sidebar-width-mobile: 18rem;
+    --sidebar-width-icon: 3rem;
+
+    --primary-blue: #0907d7;
+    --secondary-blue: #07017b;
+    --primary-yellow: #ffdd0a;
+    --hero-bg-dark: #010103;
+    --hero-bg-mid: rgb(4, 21, 50);
+    --hero-accent: #ffb84d;
   }
+
   .dark {
-    --background: 0 0% 3.9%;
+    --background: 0 0% 0%;
     --foreground: 0 0% 98%;
     --card: 0 0% 3.9%;
     --card-foreground: 0 0% 98%;
@@ -55,14 +85,193 @@
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
-  }
-}
 
-@layer base {
+    --sidebar: 240 5.9% 10%;
+    --sidebar-foreground: 240 4.8% 95.9%;
+    --sidebar-primary: 224.3 76.3% 48%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 3.7% 15.9%;
+    --sidebar-accent-foreground: 240 4.8% 95.9%;
+    --sidebar-border: 240 3.7% 15.9%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+
+    --primary-blue: #0907d7;
+    --secondary-blue: #07017b;
+    --primary-yellow: #ffdd00;
+  }
+
   * {
     @apply border-border;
   }
+
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-body;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Result Room auth + welcome screens. Scoped to .auth-scope so the home
+   page is untouched. Colors are RGB channels so Tailwind /opacity works.
+   Light theme with a softly faded gray mesh background on every auth page.
+------------------------------------------------------------------- */
+@layer base {
+  .auth-scope {
+    --a-bg: 246 248 255;
+    --a-sf: 255 255 255;
+    --a-fd: 15 23 42;
+    --a-tx: 10 14 26;
+    --a-mu: 100 108 124;
+    --a-bd: 15 23 42;
+    --a-pr: 47 107 255;
+    --a-pr2: 77 134 255;
+    --a-er: 217 45 63;
+    --a-eb: 253 236 238;
+    --a-ok: 22 163 74;
+    color-scheme: light;
+    color: rgb(var(--a-tx));
+    font-family: var(--font-body), system-ui, sans-serif;
+  }
+
+  /* Dark theme (the default): same tokens, re-mapped for a near-black blue UI */
+  .dark .auth-scope {
+    --a-bg: 3 7 22;
+    --a-sf: 11 17 38;
+    --a-fd: 226 232 255;
+    --a-tx: 238 242 255;
+    --a-mu: 148 163 196;
+    --a-bd: 170 190 255;
+    --a-pr: 96 144 255;
+    --a-pr2: 130 170 255;
+    --a-er: 255 120 133;
+    --a-eb: 58 16 28;
+    --a-ok: 74 222 128;
+    color-scheme: dark;
+  }
+
+  /* Light backdrop shared by auth pages: a softly faded sky-blue mesh. */
+  .auth-bg {
+    background-color: #f5f9ff;
+    background-image:
+      radial-gradient(
+        ellipse 75% 34% at 50% 104%,
+        rgba(40, 140, 255, 0.62) 0%,
+        rgba(96, 176, 255, 0.34) 48%,
+        rgba(140, 200, 255, 0) 100%
+      ),
+      radial-gradient(
+        ellipse 100% 52% at 50% 84%,
+        rgba(150, 204, 255, 0.5) 0%,
+        rgba(196, 226, 255, 0.2) 55%,
+        rgba(220, 238, 255, 0) 100%
+      ),
+      radial-gradient(
+        ellipse 45% 30% at 6% 66%,
+        rgba(150, 206, 255, 0.4) 0%,
+        rgba(150, 206, 255, 0) 100%
+      ),
+      radial-gradient(
+        ellipse 45% 30% at 94% 66%,
+        rgba(150, 206, 255, 0.4) 0%,
+        rgba(150, 206, 255, 0) 100%
+      ),
+      linear-gradient(180deg, #ffffff 0%, #f6faff 42%, #e9f3ff 100%);
+    background-attachment: fixed;
+  }
+
+  .landing-bg {
+    background-color: #f5f9ff;
+    background-image: url("/images/landing/blue-bg.jpeg");
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+    background-attachment: fixed;
+  }
+
+  /* The landing page ignores the theme: this puts the light-theme tokens back for
+     everything inside it, even when <html> has the dark class. */
+  .force-light {
+    --logo-mark: 7 1 123; /* the logo stays navy here, even when the rest of the site is dark */
+    --background: 0 0% 100%;
+    --foreground: 0 0% 3.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 3.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 3.9%;
+    --primary: 0 0% 9%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 0 0% 96.1%;
+    --secondary-foreground: 0 0% 9%;
+    --muted: 0 0% 96.1%;
+    --muted-foreground: 0 0% 45.1%;
+    --accent: 0 0% 96.1%;
+    --accent-foreground: 0 0% 9%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 0 0% 89.8%;
+    --input: 0 0% 89.8%;
+    --ring: 0 0% 3.9%;
+    color-scheme: light;
+    color: hsl(var(--foreground));
+  }
+
+  /* dark: near-black sky with a deep-blue horizon glow on the left and a faint
+     ember glow on the right, fading back to black at the bottom */
+  .dark .auth-bg {
+    background-color: #000;
+    background-image:
+      radial-gradient(
+        ellipse 95% 20% at 100% 66%,
+        rgba(196, 82, 44, 0.62) 0%,
+        rgba(150, 62, 52, 0.28) 45%,
+        rgba(150, 62, 52, 0) 100%
+      ),
+      radial-gradient(
+        ellipse 130% 24% at 0% 60%,
+        rgba(32, 98, 196, 0.78) 0%,
+        rgba(24, 66, 150, 0.4) 50%,
+        rgba(24, 66, 150, 0) 100%
+      ),
+      radial-gradient(
+        ellipse 120% 34% at 50% 50%,
+        rgba(18, 44, 118, 0.55) 0%,
+        rgba(18, 44, 118, 0) 100%
+      ),
+      linear-gradient(
+        180deg,
+        #02040a 0%,
+        #050b1e 38%,
+        #03050f 66%,
+        #000000 100%
+      );
+    background-attachment: fixed;
+  }
+
+  :root {
+    --logo-mark: 7 1 123;
+  }
+  .dark {
+    --logo-mark: 255 255 255;
+  }
+}
+
+/* Default: show the landing page everywhere.
+   The welcome screen is hidden unless the installed mobile PWA condition matches. */
+
+.pwa-mobile-welcome {
+  display: none !important;
+}
+
+.pwa-landing {
+  display: block !important;
+}
+
+/* Only installed PWA + mobile viewport */
+@media (display-mode: standalone) and (max-width: 767px) {
+  .pwa-mobile-welcome {
+    display: block !important;
+  }
+
+  .pwa-landing {
+    display: none !important;
   }
 }

@@ -1,46 +1,45 @@
 "use client";
 
-import { cn } from "@/lib/utils";
-import { createClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import {
+  AuthAlert,
+  AuthCard,
+  AuthField,
+  AuthFooterText,
+  AuthHeading,
+  AuthSubmit,
+  PasswordMeter,
+  authAltLink,
+  friendlyAuthError,
+  isStrongEnough,
+} from "@/components/auth/ui";
 
-export function SignUpForm({
-  className,
-  ...props
-}: React.ComponentPropsWithoutRef<"div">) {
-  const [email, setEmail] = useState("");
+export function SignUpForm() {
+  const params = useSearchParams();
+  const [email, setEmail] = useState(params.get("email") ?? "");
   const [password, setPassword] = useState("");
-  const [repeatPassword, setRepeatPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
 
   const handleSignUp = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const supabase = createClient();
-    setIsLoading(true);
     setError(null);
+    setConfirmError(null);
 
-    if (password !== repeatPassword) {
-      setError("Passwords do not match");
-      setIsLoading(false);
+    if (!isStrongEnough(password)) {
+      setError("Use at least 8 characters, including a number and a symbol.");
       return;
     }
 
+    const supabase = createClient();
+    setIsLoading(true);
     try {
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
@@ -48,73 +47,72 @@ export function SignUpForm({
         },
       });
       if (error) throw error;
-      router.push("/auth/sign-up-success");
-    } catch (error: unknown) {
-      setError(error instanceof Error ? error.message : "An error occurred");
+      // Supabase returns a user with no identities when the email is already registered.
+      if (data.user && data.user.identities?.length === 0) {
+        setError(
+          "An account with this email already exists. Try logging in instead.",
+        );
+        return;
+      }
+      router.push(`/auth/sign-up-success?email=${encodeURIComponent(email)}`);
+    } catch (err: unknown) {
+      setError(
+        friendlyAuthError(
+          err instanceof Error ? err.message : "An error occurred",
+        ),
+      );
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-2xl">Sign up</CardTitle>
-          <CardDescription>Create a new account</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSignUp}>
-            <div className="flex flex-col gap-6">
-              <div className="grid gap-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="m@example.com"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </div>
-              <div className="grid gap-2">
-                <div className="flex items-center">
-                  <Label htmlFor="password">Password</Label>
-                </div>
-                <Input
-                  id="password"
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </div>
-              <div className="grid gap-2">
-                <div className="flex items-center">
-                  <Label htmlFor="repeat-password">Repeat Password</Label>
-                </div>
-                <Input
-                  id="repeat-password"
-                  type="password"
-                  required
-                  value={repeatPassword}
-                  onChange={(e) => setRepeatPassword(e.target.value)}
-                />
-              </div>
-              {error && <p className="text-sm text-red-500">{error}</p>}
-              <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? "Creating an account..." : "Sign up"}
-              </Button>
-            </div>
-            <div className="mt-4 text-center text-sm">
-              Already have an account?{" "}
-              <Link href="/auth/login" className="underline underline-offset-4">
-                Login
-              </Link>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+    <AuthCard>
+      <AuthHeading
+        title="Create Workspace account"
+        subtitle="Join the programme and turn your goal into daily tasks."
+      />
+      {error && <AuthAlert>{error}</AuthAlert>}
+      <form onSubmit={handleSignUp}>
+        <AuthField
+          id="email"
+          label="Your email"
+          type="email"
+          autoComplete="email"
+          placeholder="you@email.com"
+          value={email}
+          onChange={setEmail}
+        />
+        <AuthField
+          id="password"
+          label="Your password"
+          type="password"
+          autoComplete="new-password"
+          placeholder="Create a password"
+          value={password}
+          onChange={setPassword}
+        />
+        <PasswordMeter password={password} />
+        {/* <AuthField
+          id="repeat-password"
+          label="Confirm password"
+          type="password"
+          autoComplete="new-password"
+          placeholder="Re-enter password"
+          value={repeatPassword}
+          onChange={setRepeatPassword}
+          error={confirmError}
+        /> */}
+        <AuthSubmit loading={isLoading}>
+          {isLoading ? "Creating account..." : "Create account"}
+        </AuthSubmit>
+      </form>
+      <AuthFooterText>
+        <p>Already have an Account? </p>
+        <Link href="/auth/login" className={authAltLink}>
+          Log in instead
+        </Link>
+      </AuthFooterText>
+    </AuthCard>
   );
 }
