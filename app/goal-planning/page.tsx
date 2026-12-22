@@ -4,7 +4,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { PRICING } from "@/lib/payment/config";
 import { authButtonClasses } from "@/components/auth/ui";
 
 export const metadata: Metadata = {
@@ -13,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * Payment-gated destination. The actual goal-planning experience can be mounted
+ * Destination for anyone who has a seat. The actual goal-planning experience can be mounted
  * here when its product screens are ready; access is checked on the server.
  */
 export default function GoalPlanningPage() {
@@ -38,22 +37,17 @@ async function GoalPlanningContent() {
   if (!data.user) redirect("/auth/login");
 
   const admin = createAdminClient();
-  const { data: payments, error } = await admin
-    .from("payments")
-    .select("amount_kobo")
+  const { data: participant, error } = await admin
+    .from("participants")
+    .select("seat_number")
     .eq("user_id", data.user.id)
-    .eq("payment_status", "SUCCESSFUL");
+    .maybeSingle();
 
   if (error) {
-    console.error("[goal-planning] could not verify payment standing:", error.message);
+    console.error("[goal-planning] could not verify the seat:", error.message);
     redirect("/payment");
   }
-
-  const paidKobo = (payments ?? []).reduce(
-    (total, payment) => total + Number(payment.amount_kobo || 0),
-    0,
-  );
-  if (paidKobo < PRICING.total * 100) redirect("/payment");
+  if (participant?.seat_number == null) redirect("/payment");
 
   return (
     <main className="mx-auto flex min-h-[70vh] w-full max-w-2xl flex-col items-center justify-center px-5 py-16 text-center">
@@ -64,7 +58,7 @@ async function GoalPlanningContent() {
         Let’s plan your goal.
       </h1>
       <p className="mt-3 max-w-lg text-sm leading-6 text-auth-mu">
-        Your full programme payment is confirmed. This is your goal-planning entry point.
+        Your seat is confirmed. This is your goal-planning entry point.
         The planning experience can be connected here when its screens are ready.
       </p>
       {process.env.NEXT_PUBLIC_RESULT_ROOM_WHATSAPP_URL && (

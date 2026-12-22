@@ -95,6 +95,17 @@ export async function getPaymentStatus(args: { db: SupabaseClient; userId: strin
     repo.listForUser(args.userId),
     repo.getParticipant(args.userId),
   ]);
+  // Repair: money received but no seat yet (e.g. enrolment failed after payment).
+  if (!participant) {
+    const paidRow = rows.find((r) => r.payment_status === "SUCCESSFUL");
+    if (paidRow) {
+      try {
+        await ensureEnrolled(repo, paidRow);
+      } catch (e) {
+        console.warn("[payment] enrolment repair failed:", (e as Error)?.message);
+      }
+    }
+  }
   await ensureParticipantBenefits(args.db, repo, args.userId);
   participant = await repo.getParticipant(args.userId);
 

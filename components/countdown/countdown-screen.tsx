@@ -3,13 +3,12 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
-import { ArrowRight, Lock, LockOpen } from "lucide-react";
+import { Lock, LockOpen } from "lucide-react";
 import { authButtonClasses } from "@/components/auth/ui";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 import {
   PLAN_HREF,
-  WORKSPACE_HREF,
   getLaunchTime,
   getPlanOpensTime,
   timeLeft,
@@ -17,6 +16,7 @@ import {
 } from "@/lib/countdown/config";
 import Logo from "../brand/logo";
 import { FlipUnit } from "./flip-unit";
+import { MemberActions } from "./member-actions";
 
 const ZERO: TimeLeft = {
   days: 0,
@@ -74,32 +74,6 @@ export function CountdownScreen() {
         delay: 0.25,
       });
 
-      // shine sweeping across the button, repeating forever
-      gsap.fromTo(
-        "[data-shine]",
-        { xPercent: -140 },
-        {
-          xPercent: 340,
-          duration: 1.3,
-          ease: "power2.inOut",
-          repeat: -1,
-          repeatDelay: 2.2,
-          delay: 1.6,
-        },
-      );
-      // soft glow pulse around the button
-      gsap.fromTo(
-        "[data-pulse]",
-        { scale: 0.96, opacity: 0.55 },
-        {
-          scale: 1.12,
-          opacity: 0,
-          duration: 1.8,
-          ease: "power1.out",
-          repeat: -1,
-          delay: 1.4,
-        },
-      );
     }, el);
     return () => ctx.revert();
   }, []);
@@ -125,13 +99,6 @@ export function CountdownScreen() {
       wasLocked.current = true;
     }
   }, [plan.done, planReady]);
-
-  const press = (down: boolean) =>
-    gsap.to("[data-cta-wrap]", {
-      scale: down ? 0.97 : 1,
-      duration: 0.18,
-      ease: "power2.out",
-    });
 
   return (
     <div
@@ -177,31 +144,7 @@ export function CountdownScreen() {
         </div>
 
         <div data-cd-in className="mt-9 w-full max-w-xs sm:mt-12">
-          <div data-cta-wrap className="relative">
-            <span
-              data-pulse
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 rounded-full bg-auth-pr/40 blur-md"
-            />
-            <Link
-              href={WORKSPACE_HREF}
-              onPointerDown={() => press(true)}
-              onPointerUp={() => press(false)}
-              onPointerLeave={() => press(false)}
-              className={cn(
-                authButtonClasses.primary,
-                "relative overflow-hidden",
-              )}
-            >
-              Open workspace
-              <ArrowRight className="h-4 w-4" />
-              <span
-                data-shine
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/4 -skew-x-12 bg-white/35 blur-[2px]"
-              />
-            </Link>
-          </div>
+          <MemberActions />
 
           {/* little countdown that controls the second button */}
           <div className="mt-6">

@@ -13,7 +13,7 @@ export const FALLBACK_PLAN_OPENS_DATE = "2027-01-15T09:00:00+01:00";
 
 /** Where the two buttons go. Change these when the real pages exist. */
 export const WORKSPACE_HREF = "/protected";
-export const PLAN_HREF = "/protected";
+export const PLAN_HREF = "/goal-planning";
 
 export function getPlanOpensTime(): number {
   const raw =

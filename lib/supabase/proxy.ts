@@ -1,6 +1,47 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { hasEnvVars } from "../utils";
+import { createAdminClient } from "./admin";
+import { getPlanOpensTime } from "../countdown/config";
+
+/**
+ * What a signed-in user needs before a page opens. Checked on the server.
+ *   "seat":      onboarding completed AND a seat_number in `participants`
+ *   "onboarded": onboarding completed (payment is how you get the seat)
+ */
+const GATES = [
+  { path: "/protected", needs: "seat" },
+  { path: "/goal-planning", needs: "seat" },
+  { path: "/payment", needs: "onboarded" },
+  { path: "/receipt", needs: "onboarded" },
+] as const;
+
+const gateFor = (pathname: string) =>
+  GATES.find((g) => pathname === g.path || pathname.startsWith(`${g.path}/`));
+
+/** Where to send the user, or null when they may continue. Throws if a lookup fails. */
+async function requiredStep(userId: string, needs: "seat" | "onboarded") {
+  // Service role, so a missing RLS policy can't lock out paid users.
+  // userId comes from the verified token, never from the request.
+  const db = createAdminClient();
+
+  const profile = await db
+    .from("user_profiles")
+    .select("onboarding_status")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (profile.error) throw profile.error;
+  if (profile.data?.onboarding_status !== "completed") return "/onboarding";
+  if (needs === "onboarded") return null;
+
+  const participant = await db
+    .from("participants")
+    .select("seat_number")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (participant.error) throw participant.error;
+  return participant.data?.seat_number != null ? null : "/payment";
+}
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -68,6 +109,36 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/auth/login";
     return NextResponse.redirect(url);
+  }
+
+  const gate = gateFor(request.nextUrl.pathname);
+  if (gate && user) {
+    let target: string | null;
+    try {
+      target = await requiredStep(user.sub, gate.needs);
+    } catch (error) {
+      // fail closed: never open a gated page when we couldn't check
+      console.error("[proxy] access check failed:", (error as Error).message);
+      return new NextResponse("We couldn't check your access. Please refresh.", {
+        status: 503,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+    // People with a seat wait on the countdown until goal planning opens
+    if (!target && gate.needs === "seat") {
+      if (Date.now() < getPlanOpensTime()) target = "/countdown";
+      // remove this line when /protected is ready
+      else if (gate.path === "/protected") target = "/goal-planning";
+    }
+    if (target) {
+      const url = request.nextUrl.clone();
+      url.pathname = target;
+      url.search = "";
+      const redirect = NextResponse.redirect(url);
+      // keep any refreshed session cookies, or the user can be logged out
+      supabaseResponse.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+      return redirect;
+    }
   }
 
   // IMPORTANT: You *must* return the supabaseResponse object as it is.
