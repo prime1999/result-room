@@ -46,6 +46,7 @@ export interface PaymentRepo {
     paymentId: string;
     seat: number;
   }): Promise<{ row: ParticipantRow } | { conflict: true }>;
+  markDriveAccessGranted(participantId: string): Promise<void>;
 }
 
 const PAYMENT_COLUMNS =
