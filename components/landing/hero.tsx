@@ -18,7 +18,7 @@ const Hero = () => {
             </h3>
           </div>
 
-          <h1 className="md:hidden text-4xl md:text-5xl lg:text-6xl leading-tighter tracking-tighter mt-4 font-semibold font-heading">
+          <h1 className="md:hidden text-6xl md:text-5xl lg:text-6xl leading-tighter tracking-tighter mt-4 font-semibold font-heading">
             You Bring <br />
             The Goal,
           </h1>
@@ -47,13 +47,13 @@ const Hero = () => {
             Brings The Structure.
           </h1>
 
-          <h1 className="md:hidden text-4xl md:text-5xl lg:text-6xl leading-tighter tracking-tighter mt-2 font-semibold font-heading">
+          <h1 className="md:hidden text-6xl md:text-5xl lg:text-6xl leading-tighter tracking-tighter mt-2 font-semibold font-heading">
             <span className="mr-2">
               <Image
                 src={rix}
                 alt="Rix Logo"
-                width={60}
-                height={60}
+                width={90}
+                height={90}
                 className="inline-block lg:hidden"
               />
               <Image

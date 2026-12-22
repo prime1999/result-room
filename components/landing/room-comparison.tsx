@@ -132,7 +132,8 @@ export default function ResultRoomComparison() {
             Result Room 2.0 vs 3.0
           </p>
           <h2 className="font-heading mt-1.5 text-2xl font-semibold tracking-tight sm:text-3xl">
-            2.0 was strong. 3.0 is a big upgrade.
+            2.0 was strong.
+            <br /> 3.0 is a BIG upgrade.
           </h2>
           <p className="mx-auto mt-2 max-w-lg text-[13px] leading-relaxed text-slate-600">
             Same strict room. Same 90 days. But almost everything around it has

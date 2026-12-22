@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -45,7 +45,7 @@ const features = [
 const glassBase =
   "border border-white/80 bg-white/60 backdrop-blur-xl backdrop-saturate-150 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_12px_32px_-12px_rgba(30,64,175,0.22)]";
 
-export default function RixFeatures() {
+export default function RixFeatures({ roomButton }: { roomButton: ReactNode }) {
   const root = useRef<HTMLElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
@@ -300,6 +300,7 @@ export default function RixFeatures() {
         Rix helps you do the work.
         <br /> It doesn’t do the work for you. You still have to show up.
       </p>
+      <div className="flex justify-center mt-8">{roomButton}</div>
     </section>
   );
 }

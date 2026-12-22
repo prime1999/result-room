@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import { WelcomeScreen } from "@/components/welcome/welcome-screen";
 import Navbar from "@/components/landing/navbar";
 import Hero from "@/components/landing/hero";
 import Tags from "@/components/landing/tags";
 import Rix from "@/components/landing/rix";
+import { RoomButton, RoomButtonFallback } from "@/components/brand/room-button";
 import { PhoneStory } from "@/components/landing/phone-story";
 import { NinetyDays } from "@/components/landing/ninety-days";
 import ResultRoomSlider from "@/components/landing/result-room-slider";
@@ -27,9 +29,21 @@ export default function Home() {
               <Hero />
               <Tags />
               <PhoneStory />
-              <Rix />
+              <Rix
+                roomButton={
+                  <Suspense fallback={<RoomButtonFallback />}>
+                    <RoomButton />
+                  </Suspense>
+                }
+              />
               <NinetyDays />
-              <ResultRoomSlider />
+              <ResultRoomSlider
+                roomButton={
+                  <Suspense fallback={<RoomButtonFallback />}>
+                    <RoomButton />
+                  </Suspense>
+                }
+              />
               <ResultRoomPricing />
               <ResultRoomComparison />
               <ResultRoomFaq />

@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import Image from "next/image";
 import gsap from "gsap";
 
@@ -149,7 +155,11 @@ function Header({ slide }: { slide: Slide }) {
   );
 }
 
-export default function ResultRoomSlider() {
+export default function ResultRoomSlider({
+  roomButton,
+}: {
+  roomButton: ReactNode;
+}) {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const [hover, setHover] = useState(false);
@@ -358,6 +368,7 @@ export default function ResultRoomSlider() {
           </button>
         </div>
       </div>
+      <div className="flex justify-center pt-6">{roomButton}</div>
     </section>
   );
 }

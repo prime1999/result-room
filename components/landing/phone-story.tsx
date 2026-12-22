@@ -184,7 +184,7 @@ export function PhoneStory({ className }: { className?: string }) {
                   <h3 className="mt-3 text-2xl font-bold font-heading tracking-tight text-[#0b1437] md:text-4xl">
                     {s.word}
                   </h3>
-                  <p className="mx-auto mt-4 max-w-md font-body text-md leading-relaxed text-[#4a5578] md:mx-0 md:text-lg">
+                  <p className="mx-auto mt-4 max-w-xs font-body text-md leading-relaxed text-[#4a5578] md:mx-0 md:text-lg">
                     {s.text}
                   </p>
                 </div>
