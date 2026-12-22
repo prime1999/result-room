@@ -28,8 +28,8 @@ const Hero = () => {
               <Image
                 src={rix}
                 alt="Rix Logo"
-                width={100}
-                height={100}
+                width={60}
+                height={60}
                 className="inline-block lg:hidden"
               />
               <Image
