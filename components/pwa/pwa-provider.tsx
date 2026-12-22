@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Suspense,
   createContext,
   useCallback,
   useContext,
@@ -61,6 +62,15 @@ const readDismissed = () => {
 
 export const usePwa = () => useContext(PwaContext);
 
+function PwaRouteAwareBanner({
+  children,
+}: {
+  children: (isLandingPage: boolean) => ReactNode;
+}) {
+  const pathname = usePathname();
+  return children(pathname === "/");
+}
+
 function isRunningAsInstalledApp() {
   if (typeof window === "undefined") return false;
 
@@ -74,9 +84,6 @@ function isRunningAsInstalledApp() {
 }
 
 export function PwaProvider({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
-  const isLandingPage = pathname === "/";
-
   const [deferred, setDeferred] = useState<InstallEvent | null>(null);
   const [installed, setInstalled] = useState(true);
   const [knownInstalled, setKnownInstalled] = useState(false);
@@ -195,14 +202,18 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     [deferred, isIos, installed, knownInstalled, install],
   );
 
-  const landingText = isLandingPage ? "!text-slate-900" : "";
-
-  const landingMutedText = isLandingPage ? "!text-slate-600" : "";
-
   return (
     <PwaContext.Provider value={value}>
       {children}
 
+      <Suspense fallback={null}>
+        <PwaRouteAwareBanner>
+          {(isLandingPage) => {
+            const landingText = isLandingPage ? "!text-slate-900" : "";
+            const landingMutedText = isLandingPage ? "!text-slate-600" : "";
+
+            return (
+              <>
       {show && !installed && (
         <div
           className="pointer-events-none fixed inset-x-0 top-0 z-[60] flex justify-center px-3"
@@ -327,6 +338,11 @@ export function PwaProvider({ children }: { children: ReactNode }) {
           </div>
         </div>
       )}
+              </>
+            );
+          }}
+        </PwaRouteAwareBanner>
+      </Suspense>
     </PwaContext.Provider>
   );
 }
