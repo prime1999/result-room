@@ -18,7 +18,7 @@ const Hero = () => {
             </h3>
           </div>
 
-          <h1 className="md:hidden text-[50px] md:text-5xl lg:text-6xl leading-tighter tracking-tighter mt-4 font-semibold font-heading">
+          <h1 className="md:hidden text-5xl md:text-5xl lg:text-6xl leading-tighter tracking-tighter mt-4 font-semibold font-heading">
             You Bring The Goal,
           </h1>
           <h1 className="hidden md:block text-4xl md:text-5xl lg:text-6xl leading-tighter tracking-tighter mt-4 font-semibold font-heading">
