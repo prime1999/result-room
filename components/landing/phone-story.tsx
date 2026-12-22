@@ -145,7 +145,7 @@ export function PhoneStory({ className }: { className?: string }) {
           {" "}
           One goal. 90 days. No more “next year.”
         </h6>
-        <p className="text-md leading-relaxed text-[#4a5578]">
+        <p className="text-md font-body leading-relaxed text-[#4a5578]">
           Result Room is a strict accountability room built to help you focus,
           execute and achieve your goal. You get an AI buddy, a daily system, a
           partner who checks on you, and valuable resources based on your
@@ -154,7 +154,7 @@ export function PhoneStory({ className }: { className?: string }) {
       </div>
       <div className="mx-auto mt-12 flex w-full max-w-2xl flex-col items-center gap-10 px-5 md:flex-row md:gap-16">
         {/* ── copy ── */}
-        <div className="order-2 w-full md:order-1 md:flex-1">
+        <div className="order-2 w-full text-center md:order-1 md:flex-1 md:text-left">
           <div className="relative min-h-[170px] md:min-h-[210px]">
             {STEPS.map((s, i) => {
               const off = (i - step + n) % n; // 0 current, 1 next, n-1 previous
@@ -184,7 +184,7 @@ export function PhoneStory({ className }: { className?: string }) {
                   <h3 className="mt-3 text-2xl font-bold font-heading tracking-tight text-[#0b1437] md:text-4xl">
                     {s.word}
                   </h3>
-                  <p className="mt-4 max-w-md font-body text-md leading-relaxed text-[#4a5578] md:text-lg">
+                  <p className="mx-auto mt-4 max-w-md font-body text-md leading-relaxed text-[#4a5578] md:mx-0 md:text-lg">
                     {s.text}
                   </p>
                 </div>
@@ -192,7 +192,10 @@ export function PhoneStory({ className }: { className?: string }) {
             })}
           </div>
 
-          <div className="mt-6 flex items-center gap-2" role="tablist">
+          <div
+            className="mt-6 flex items-center justify-center gap-2 md:justify-start"
+            role="tablist"
+          >
             {STEPS.map((s, i) => (
               <button
                 key={s.key}
@@ -214,7 +217,7 @@ export function PhoneStory({ className }: { className?: string }) {
 
         {/* ── phone ── */}
         <div
-          className="order-1 w-full max-w-[220px] md:order-2 md:max-w-[250px]"
+          className="order-1 mx-auto w-full max-w-[220px] md:order-2 md:mx-0 md:max-w-[250px]"
           style={{ perspective: 1800 }}
         >
           <div
