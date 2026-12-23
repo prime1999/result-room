@@ -62,7 +62,7 @@ async function call(path: string, init: RequestInit): Promise<{ status: number; 
 }
 
 /** metadata can come back as an object, a JSON string, or an empty string */
-function readMetadata(raw: unknown): { userId?: string; option?: string } {
+function readMetadata(raw: unknown): { userId?: string; option?: string; system?: string } {
   let m: unknown = raw;
   if (typeof m === "string") {
     try {
@@ -76,6 +76,7 @@ function readMetadata(raw: unknown): { userId?: string; option?: string } {
   return {
     userId: typeof o.userId === "string" ? o.userId : undefined,
     option: typeof o.option === "string" ? o.option : undefined,
+    ...(typeof o.system === "string" ? { system: o.system } : {}),
   };
 }
 

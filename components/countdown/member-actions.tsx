@@ -6,15 +6,18 @@ import { authButtonClasses } from "@/components/auth/ui";
 import { usePaymentStatus } from "@/Queries/reactQueries/payment.queries";
 import { cn } from "@/lib/utils";
 
-/** People with a seat get their links; everyone else gets "Save your spot". */
+/**
+ * Anyone who has made their first payment gets their links (WhatsApp group, receipt).
+ * The seat number only appears once the whole fee is paid; before that they are told what is left.
+ */
 export function MemberActions() {
   const { data, isPending } = usePaymentStatus(); // errors for signed-out visitors
-  const seat = data?.participant;
+  const member = data?.participant;
   const whatsapp = process.env.NEXT_PUBLIC_RESULT_ROOM_WHATSAPP_URL;
 
   if (isPending) return <div className="h-12" aria-hidden="true" />;
 
-  if (!seat) {
+  if (!member) {
     // /protected sends each visitor to their next step (login, onboarding or payment)
     return (
       <Link href="/protected" className={authButtonClasses.primary}>
@@ -27,7 +30,9 @@ export function MemberActions() {
   return (
     <div className="flex flex-col gap-2.5">
       <p className="text-[13px] font-semibold text-auth-tx">
-        You&apos;re in. Seat #{seat.seatNumber}
+        {member.seatNumber != null
+          ? <>You&apos;re in. Seat #{member.seatNumber}</>
+          : <>Payment received. Your seat is confirmed once you&apos;ve paid in full.</>}
       </p>
       {whatsapp && (
         <a href={whatsapp} target="_blank" rel="noreferrer" className={authButtonClasses.primary}>

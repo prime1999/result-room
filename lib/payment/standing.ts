@@ -27,7 +27,8 @@ export interface ParticipantRow {
   id: string;
   user_id: string;
   enrollment_payment_id: string;
-  seat_number: number;
+  /** null until the whole fee is paid: only fully paid people get a seat */
+  seat_number: number | null;
   participant_status: ParticipantStatus;
   joined_at: string;
   drive_access_granted: boolean;
@@ -57,7 +58,7 @@ export interface PaymentSummary {
   flags: Flag[];
   hasOpenCheckout: boolean;
   enrolled: boolean;
-  participant: { seatNumber: number; status: ParticipantStatus; joinedAt: string; driveAccessGranted: boolean } | null;
+  participant: { seatNumber: number | null; status: ParticipantStatus; joinedAt: string; driveAccessGranted: boolean } | null;
 }
 
 export function sumSuccessfulKobo(rows: PaymentRow[]) {

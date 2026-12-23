@@ -40,12 +40,20 @@ export interface PaymentRepo {
   /** Merges keys into metadata without changing the status. */
   mergeMetadata(reference: string, metadata: Record<string, unknown>): Promise<void>;
   getParticipant(userId: string): Promise<ParticipantRow | null>;
+  /** Highest seat number handed out so far (people without a seat are ignored). */
   maxSeat(): Promise<number>;
+  /** Creates the participant row. `seat` is null: the seat comes later, with claimSeat. */
   insertParticipant(a: {
     userId: string;
     paymentId: string;
-    seat: number;
+    seat: number | null;
   }): Promise<{ row: ParticipantRow } | { conflict: true }>;
+  /**
+   * Gives a participant that has NO seat yet the seat number `seat`. Only ever fills an
+   * empty seat (`seat_number is null`), so two requests at once can't both seat one person.
+   * `conflict` = that number was taken meanwhile (unique violation): pick the next one.
+   */
+  claimSeat(participantId: string, seat: number): Promise<{ row: ParticipantRow } | { conflict: true } | { already: true }>;
   markDriveAccessGranted(participantId: string): Promise<void>;
 }
 
@@ -160,10 +168,26 @@ export function createPaymentRepo(db: SupabaseClient): PaymentRepo {
       const { data, error } = await db
         .from("participants")
         .select("seat_number")
+        .not("seat_number", "is", null)
         .order("seat_number", { ascending: false })
         .limit(1);
       if (error) fail("read highest seat", error);
       return (data?.[0]?.seat_number as number | undefined) ?? 0;
+    },
+
+    async claimSeat(participantId, seat) {
+      const { data, error } = await db
+        .from("participants")
+        .update({ seat_number: seat })
+        .eq("id", participantId)
+        .is("seat_number", null)
+        .select(PARTICIPANT_COLUMNS);
+      if (error) {
+        if (error.code === "23505") return { conflict: true as const };
+        fail("claim seat", error);
+      }
+      const row = data?.[0] as ParticipantRow | undefined;
+      return row ? { row } : { already: true as const };
     },
 
     async insertParticipant({ userId, paymentId, seat }) {

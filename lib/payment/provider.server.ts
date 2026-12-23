@@ -21,7 +21,7 @@ export interface InitializeInput {
   email: string;
   callbackUrl: string;
   /** Echoed back by verify(). The user id is stored here so a reference can only be confirmed by its owner. */
-  metadata: { userId: string; option: string };
+  metadata: { userId: string; option: string; system: string };
 }
 
 export interface VerifyResult {
@@ -30,7 +30,7 @@ export interface VerifyResult {
   amount: number;
   currency: string;
   paidAt: string | null;
-  metadata: { userId?: string; option?: string };
+  metadata: { userId?: string; option?: string; system?: string };
 }
 
 export interface PaymentProvider {

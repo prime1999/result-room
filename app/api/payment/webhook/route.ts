@@ -23,7 +23,12 @@ export async function POST(request: Request) {
     enforceRateLimit(RULES.webhook, clientIp(request));
     const rawBody = await request.text(); // raw text: the signature is computed over exactly these bytes
     if (rawBody.length > MAX_BODY) throw new AppError("payload_too_large", 413, "Too large.");
-    await handleWebhook({ db: createAdminClient(), rawBody, headers: request.headers });
+    await handleWebhook({
+      db: createAdminClient(),
+      rawBody,
+      headers: request.headers,
+      requestHost: request.headers.get("host"),
+    });
     response = NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     code = e instanceof AppError ? e.code : "internal_error";

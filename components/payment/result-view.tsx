@@ -124,7 +124,7 @@ export function ResultView() {
             ? [
                 ["Total paid", formatMoney(sm.paid)],
                 ["Balance left", sm.balance > 0 ? formatMoney(sm.balance) : "Fully paid"],
-                ...(sm.participant ? [["Your seat", `#${sm.participant.seatNumber}`]] : []),
+                ...(sm.participant?.seatNumber != null ? [["Your seat", `#${sm.participant.seatNumber}`]] : []),
               ]
             : []),
           ["Reference", d.reference.slice(0, 14) + "..."],

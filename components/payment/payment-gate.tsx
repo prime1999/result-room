@@ -67,7 +67,7 @@ export function PaymentGate() {
         <AuthHeading
           title="You're all set"
           subtitle={
-            s.participant
+            s.participant?.seatNumber != null
               ? `Your programme fee is fully paid. Your seat number is ${s.participant.seatNumber}.`
               : "Your programme fee is fully paid. We're finishing your enrolment."
           }

@@ -53,7 +53,7 @@ async function Receipt() {
         <h1 className="mt-1 font-heading text-2xl font-bold">Payment receipt</h1>
         <p className="mt-1 break-all text-xs text-auth-mu">
           {auth.user.email}
-          {participant.data ? ` · Seat #${participant.data.seat_number}` : ""}
+          {participant.data?.seat_number != null ? ` · Seat #${participant.data.seat_number}` : ""}
         </p>
 
         <ul className="mt-4 divide-y divide-auth-bd/10 border-y border-auth-bd/10">

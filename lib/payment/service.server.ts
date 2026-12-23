@@ -15,9 +15,11 @@ import { createPaymentRepo, type PaymentRepo } from "@/lib/payment/repository.se
 import {
   sumSuccessfulKobo,
   summarize,
+  type ParticipantRow,
   type PaymentRow,
   type PaymentSummary,
 } from "@/lib/payment/standing";
+import { FORWARDED_HEADER, forwardTarget, forwardWebhook, peekReference, type Forwarder } from "@/lib/payment/webhook-forward.server";
 import { getProfileSnapshot } from "@/lib/onboarding/repository.server";
 import { grantResultRoomDriveAccess } from "@/lib/google-drive";
 
@@ -39,6 +41,9 @@ const OPEN_CHECKOUT_WINDOW_MS = 15 * 60 * 1000;
 const SEAT_RETRIES = 5;
 
 type Deps = { repo?: PaymentRepo; provider?: PaymentProvider };
+
+/** Marks every checkout this app creates. Result Room 2.0 / the dashboard never set it. */
+export const PAYMENT_SYSTEM = "rr3";
 
 /**
  * First successful enrolment unlocks the shared resources. Drive sharing is
@@ -95,8 +100,9 @@ export async function getPaymentStatus(args: { db: SupabaseClient; userId: strin
     repo.listForUser(args.userId),
     repo.getParticipant(args.userId),
   ]);
-  // Repair: money received but no seat yet (e.g. enrolment failed after payment).
-  if (!participant) {
+  // Repair: money received but not enrolled yet, or fully paid but no seat yet
+  // (e.g. the last step failed after the payment was confirmed).
+  if (!participant || participant.seat_number == null) {
     const paidRow = rows.find((r) => r.payment_status === "SUCCESSFUL");
     if (paidRow) {
       try {
@@ -223,7 +229,7 @@ export async function initiatePayment(
       currency: CURRENCY.code,
       email,
       callbackUrl: `${origin}/payment/result`,
-      metadata: { userId, option },
+      metadata: { userId, option, system: PAYMENT_SYSTEM },
     });
     return { reference, checkoutUrl };
   } catch (e) {
@@ -288,7 +294,9 @@ export async function settlePayment(
       const matches =
         toKobo(result.amount) === Number(row.amount_kobo) &&
         result.currency === CURRENCY.code &&
-        (result.metadata.userId === undefined || result.metadata.userId === row.user_id);
+        (result.metadata.userId === undefined || result.metadata.userId === row.user_id) &&
+        // a payment made by another Result Room system must never settle one of ours
+        (result.metadata.system === undefined || result.metadata.system === PAYMENT_SYSTEM);
       if (!matches) {
         // money moved but not what we recorded: don't guess, flag it for a person
         console.error(
@@ -355,51 +363,107 @@ async function buildView(repo: PaymentRepo, row: PaymentRow, review: boolean): P
   };
 }
 
-/* ---------- enrol: give the person a seat ---------- */
+/* ---------- enrol, then seat ---------- */
 
 /**
- * Creates the `participants` row once successful payments reach the minimum.
- * Safe to call repeatedly: if the person is already enrolled it does nothing, and if
- * a crash left a SUCCESSFUL payment without a participant, the next call repairs it.
+ * Two separate steps, on purpose:
+ *   1. ENROL: once successful payments reach the minimum, the `participants` row is created
+ *      WITHOUT a seat. That is what unlocks the Drive folder and the WhatsApp group.
+ *   2. SEAT: the seat number is handed out only when the WHOLE fee is paid (`ensureSeat`).
+ * Safe to call repeatedly: if the person is already enrolled it does nothing, and if a crash
+ * left a SUCCESSFUL payment without a participant, the next call repairs it.
  */
 export async function ensureEnrolled(repo: PaymentRepo, payment: PaymentRow) {
-  const existing = await repo.getParticipant(payment.user_id);
-  if (existing) return existing;
+  let participant = await repo.getParticipant(payment.user_id);
 
-  const rows = await repo.listForUser(payment.user_id);
-  if (fromKobo(sumSuccessfulKobo(rows)) < PRICING.minimum) return null;
+  if (!participant) {
+    const rows = await repo.listForUser(payment.user_id);
+    if (fromKobo(sumSuccessfulKobo(rows)) < PRICING.minimum) return null;
+    const res = await repo.insertParticipant({ userId: payment.user_id, paymentId: payment.id, seat: null });
+    // a parallel request may have enrolled them first (unique violation): read theirs
+    participant = "row" in res ? res.row : await repo.getParticipant(payment.user_id);
+    if (!participant) {
+      console.error(`[payment] could not enrol ${payment.user_id}`);
+      throw new AppError("enrolment_pending", 503, "Your payment is confirmed. We're finishing your enrolment, please check again shortly.");
+    }
+  }
+
+  return ensureSeat(repo, participant);
+}
+
+/**
+ * Gives the participant the next free seat number, but ONLY when successful payments cover
+ * the whole fee. Nobody who still owes a balance ever gets a seat. A seat, once given, is
+ * never taken away or changed here (a later reversal is flagged for a person to look at).
+ */
+export async function ensureSeat(repo: PaymentRepo, participant: ParticipantRow): Promise<ParticipantRow> {
+  if (participant.seat_number != null) return participant;
+
+  const rows = await repo.listForUser(participant.user_id);
+  if (fromKobo(sumSuccessfulKobo(rows)) < PRICING.total) return participant;
 
   for (let attempt = 0; attempt < SEAT_RETRIES; attempt++) {
-    const seat = (await repo.maxSeat()) + 1;
-    const res = await repo.insertParticipant({ userId: payment.user_id, paymentId: payment.id, seat });
+    const res = await repo.claimSeat(participant.id, (await repo.maxSeat()) + 1);
     if ("row" in res) return res.row;
-    // unique violation: either this person was enrolled by a parallel request, or
-    // someone else took the seat number first
-    const now = await repo.getParticipant(payment.user_id);
-    if (now) return now;
+    if ("already" in res) return (await repo.getParticipant(participant.user_id)) ?? participant;
+    // conflict: someone else took that number first. Take the next one.
   }
-  // the payment stays SUCCESSFUL; the next verify or webhook tries again
-  console.error(`[payment] could not allocate a seat for ${payment.user_id} after ${SEAT_RETRIES} tries`);
-  throw new AppError("enrolment_pending", 503, "Your payment is confirmed. We're finishing your enrolment, please check again shortly.");
+  // fully paid but no seat yet: the payment stays SUCCESSFUL and the next verify / webhook /
+  // status check tries again
+  console.error(`[payment] could not allocate a seat for ${participant.user_id} after ${SEAT_RETRIES} tries`);
+  throw new AppError("enrolment_pending", 503, "Your payment is confirmed. We're finishing your seat, please check again shortly.");
 }
 
 /* ---------- webhook ---------- */
 
+/**
+ * One Paystack account feeds several apps through ONE webhook URL, so this decides who owns
+ * each event:
+ *   1. signature checked first (a bad one is a 401 and nothing is forwarded);
+ *   2. a reference that exists in OUR payments table -> settled here (re-verified with Paystack);
+ *   3. a reference that looks like ours (`rr-`) but is unknown -> acknowledged, nothing touched;
+ *   4. anything else (Result Room 2.0, the dashboard, transfers, ...) -> passed on untouched to
+ *      RESULT_ROOM_2_WEBHOOK_URL if set, never read or written here.
+ * Failures that Paystack should retry (our 5xx, a failed forward) are thrown; unknown or
+ * irrelevant events are acknowledged with 200.
+ */
 export async function handleWebhook(
-  args: { db: SupabaseClient; rawBody: string; headers: Headers } & Deps,
+  args: {
+    db: SupabaseClient;
+    rawBody: string;
+    headers: Headers;
+    forward?: Forwarder;
+    /** the host this request came to, used to refuse a forward URL that loops back */
+    requestHost?: string | null;
+  } & Deps,
 ) {
   const provider = args.provider ?? getProvider();
+  const repo = args.repo ?? createPaymentRepo(args.db);
   const event = provider.parseWebhook(args.rawBody, args.headers); // throws 401 on a bad signature
-  if (!event) return { handled: false as const };
-  try {
-    // re-verify with the provider: the webhook only tells us WHICH reference to look at
-    await settlePayment({ ...args, provider, reference: event.reference, recheck: true });
-    return { handled: true as const };
-  } catch (e) {
-    if (e instanceof AppError && e.status === 404) {
-      console.warn(`[payment] webhook for unknown reference ${event.reference}`);
-      return { handled: false as const }; // acknowledge so the provider stops retrying
+
+  const reference = event?.reference ?? peekReference(args.rawBody);
+
+  if (event && reference) {
+    try {
+      // our own payment? the webhook only tells us WHICH reference to look at; settle re-verifies
+      if (await repo.findByReference(reference)) {
+        await settlePayment({ ...args, repo, provider, reference, recheck: true });
+        return { handled: true as const, owner: "result-room-3" as const };
+      }
+    } catch (e) {
+      if (!(e instanceof AppError && e.status === 404)) throw e; // 5xx: let the provider retry later
     }
-    throw e; // 5xx: let the provider retry later
   }
+
+  if (reference?.startsWith("rr-")) {
+    console.warn(`[payment] webhook for unknown rr- reference ${reference}`);
+    return { handled: false as const, owner: null }; // ours by name only: acknowledge, touch nothing
+  }
+
+  // not ours: hand it on (once; a request that was already forwarded to us is never re-forwarded)
+  if (args.headers.get(FORWARDED_HEADER)) return { handled: false as const, owner: null };
+  const target = forwardTarget(args.requestHost);
+  if (!target) return { handled: false as const, owner: null };
+  await (args.forward ?? forwardWebhook)(target, args.rawBody, args.headers);
+  return { handled: false as const, owner: "forwarded" as const };
 }
