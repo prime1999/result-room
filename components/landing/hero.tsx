@@ -5,6 +5,7 @@ import rix from "@/public/icons/rix.png";
 import { RoomButton, RoomButtonFallback } from "@/components/brand/room-button";
 import { InstallAppButton } from "../pwa/install-app-button";
 import { PhoneHero } from "./phone-hero";
+import RixBubble from "../brand/rix-bubble";
 
 const Hero = () => {
   return (
@@ -26,7 +27,7 @@ const Hero = () => {
             <br />
           </h1>
 
-          <h1 className="hidden md:block text-4xl md:text-5xl lg:text-6xl leading-tighter tracking-tighter mt-2 font-semibold font-heading">
+          <h1 className="hidden md:flex items-center text-4xl md:text-5xl lg:text-6xl leading-tighter tracking-tighter mt-2 font-semibold font-heading">
             <span className="mr-2">
               <Image
                 src={rix}
@@ -35,13 +36,15 @@ const Hero = () => {
                 height={60}
                 className="inline-block lg:hidden"
               />
-              <Image
+              <RixBubble className="inline-block lg:hidden w-24" />
+              {/* <Image
                 src={rix}
                 alt="Rix Logo"
                 width={120}
                 height={120}
                 className="hidden lg:inline-block"
-              />
+              /> */}
+              <RixBubble className="hidden lg:inline-block w-24" />
             </span>
             Brings The Structure.
           </h1>
@@ -80,16 +83,9 @@ const Hero = () => {
             </Suspense>
           </div>
 
-          <p className="font-heading font-bold text-sm text-gray-800 mt-8">
-            You +{" "}
-            <Image
-              src={rix}
-              alt="Rix Logo"
-              width={30}
-              height={30}
-              className="inline-block"
-            />{" "}
-            = Remarkable Result.
+          <p className="font-heading font-bold text-sm text-gray-800 mt-8 flex items-center gap-2">
+            You + <RixBubble className="inline-block w-10" />= Remarkable
+            Result.
           </p>
         </div>
 

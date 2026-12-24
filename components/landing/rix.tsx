@@ -6,6 +6,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import rix from "@/public/images/landing/rix.png";
 import rixicon from "@/public/icons/rix.png";
+import RixBubble from "../brand/rix-bubble";
 
 const features = [
   {
@@ -238,13 +239,7 @@ export default function RixFeatures({ roomButton }: { roomButton: ReactNode }) {
           Meet{" "}
           <span className="font-deep">
             {" "}
-            <Image
-              src={rixicon}
-              alt="Rix Logo"
-              width={100}
-              height={100}
-              className="inline-block"
-            />
+            <RixBubble className="inline-block w-40" />
           </span>{" "}
           <br />
         </h1>

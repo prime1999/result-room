@@ -58,4 +58,4 @@ The user is always taken from the session; a `user_id` in the body is rejected.
    - `onboarding_current_step` accepts the step ids in `lib/onboarding/config.ts` (basics, about, preferences, ai, agreements).
    - `policy_type` values in `POLICY_DOCS` (`terms_of_service`, `privacy_policy`) match your policy identifiers.
    - Clients may update the permitted profile columns, `user_preferences`, and insert/update `user_ai_preferences` for their own row.
-   - A public `avatars` storage bucket exists (owner can upload to `<user_id>/...`). Photo is optional; failures don't block.
+   - Profile photos are stored on Cloudinary (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, server only). The browser posts the file to `/api/profile/avatar`, which checks type and size, uploads it signed, and returns the URL; only that URL is saved in `user_profiles.avatar_url`. Photo is optional; failures don't block.

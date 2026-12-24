@@ -63,7 +63,9 @@ export function useOnboardingState() {
 function useStateCache() {
   const qc = useQueryClient();
   const patch = (fn: (s: OnboardingState) => OnboardingState) =>
-    qc.setQueryData<OnboardingState>(onboardingKeys.state, (s) => (s ? fn(s) : s));
+    qc.setQueryData<OnboardingState>(onboardingKeys.state, (s) =>
+      s ? fn(s) : s,
+    );
   const patchProfile = (profile: UserProfile) => {
     patch((s) => ({ ...s, profile }));
     qc.setQueryData(onboardingKeys.profile, profile);
@@ -76,10 +78,17 @@ async function advance(step: OnboardingStepId) {
   await advanceOnboardingStep(step);
 }
 
-function mirrorStep(s: OnboardingState, step: OnboardingStepId): OnboardingState {
+function mirrorStep(
+  s: OnboardingState,
+  step: OnboardingStepId,
+): OnboardingState {
   return {
     ...s,
-    profile: { ...s.profile, onboarding_status: "in_progress", onboarding_current_step: step },
+    profile: {
+      ...s.profile,
+      onboarding_status: "in_progress",
+      onboarding_current_step: step,
+    },
   };
 }
 
@@ -88,7 +97,13 @@ function mirrorStep(s: OnboardingState, step: OnboardingStepId): OnboardingState
 export function useSaveBasicsStep() {
   const { patch, patchProfile } = useStateCache();
   return useMutation({
-    mutationFn: async ({ values, next }: { values: BasicsInput; next: OnboardingStepId }) => {
+    mutationFn: async ({
+      values,
+      next,
+    }: {
+      values: BasicsInput;
+      next: OnboardingStepId;
+    }) => {
       const profile = await saveBasics(values);
       await advance(next);
       return { profile, next };
@@ -103,7 +118,13 @@ export function useSaveBasicsStep() {
 export function useSaveAboutStep() {
   const { patch, patchProfile } = useStateCache();
   return useMutation({
-    mutationFn: async ({ values, next }: { values: AboutInput; next: OnboardingStepId }) => {
+    mutationFn: async ({
+      values,
+      next,
+    }: {
+      values: AboutInput;
+      next: OnboardingStepId;
+    }) => {
       const profile = await saveAbout(values);
       await advance(next);
       return { profile, next };
@@ -118,7 +139,13 @@ export function useSaveAboutStep() {
 export function useSavePreferencesStep() {
   const { patch } = useStateCache();
   return useMutation({
-    mutationFn: async ({ values, next }: { values: PreferencesInput; next: OnboardingStepId }) => {
+    mutationFn: async ({
+      values,
+      next,
+    }: {
+      values: PreferencesInput;
+      next: OnboardingStepId;
+    }) => {
       const preferences = await savePreferences(values);
       await advance(next);
       return { preferences, next };
@@ -132,7 +159,13 @@ export function useSavePreferencesStep() {
 export function useSaveAiStep() {
   const { patch } = useStateCache();
   return useMutation({
-    mutationFn: async ({ values, next }: { values: AiPreferencesInput; next: OnboardingStepId }) => {
+    mutationFn: async ({
+      values,
+      next,
+    }: {
+      values: AiPreferencesInput;
+      next: OnboardingStepId;
+    }) => {
       const aiPreferences = await saveAiPreferences(values);
       await advance(next);
       return { aiPreferences, next };
@@ -170,7 +203,9 @@ export function useFinishOnboarding() {
         onboarding_completed_at: p.onboarding_completed_at ?? done,
       });
       patch((s) => ({ ...s, profile: markDone(s.profile) }));
-      qc.setQueryData<UserProfile>(onboardingKeys.profile, (p) => (p ? markDone(p) : p));
+      qc.setQueryData<UserProfile>(onboardingKeys.profile, (p) =>
+        p ? markDone(p) : p,
+      );
       // pull the authoritative rows so the gate never reads stale data
       await qc.invalidateQueries({ queryKey: onboardingKeys.all });
       await qc.invalidateQueries({ queryKey: onboardingKeys.profile });

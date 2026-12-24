@@ -74,8 +74,7 @@ export const USERNAME_PATTERN = /^[a-z0-9_]+$/;
 /* ---------------- avatar ---------------- */
 
 export const AVATAR = {
-  /** Supabase Storage bucket for profile pictures. Must exist (public read, owner write). */
-  bucket: "avatars",
+  // Pictures are stored on Cloudinary (see lib/cloudinary.server.ts); the DB keeps only the URL.
   maxBytes: 2 * 1024 * 1024,
   accept: "image/png,image/jpeg,image/webp",
   types: ["image/png", "image/jpeg", "image/webp"],
