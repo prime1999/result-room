@@ -1,8 +1,22 @@
 import type { NextRequest } from "next/server";
 import { AppError } from "@/lib/errors";
-import { assertSameOrigin, errorResponse, ok, requireUserId } from "@/lib/api/http";
-import { RULES, clientIp, enforceRateLimit, type RateRule } from "@/lib/api/rate-limit.server";
-import { deleteAvatar, sniffImage, uploadAvatar } from "@/lib/cloudinary.server";
+import {
+  assertSameOrigin,
+  errorResponse,
+  ok,
+  requireUserId,
+} from "@/lib/api/http";
+import {
+  RULES,
+  clientIp,
+  enforceRateLimit,
+  type RateRule,
+} from "@/lib/api/rate-limit.server";
+import {
+  deleteAvatar,
+  sniffImage,
+  uploadAvatar,
+} from "@/lib/cloudinary.server";
 import { AVATAR } from "@/lib/onboarding/config";
 
 /**
@@ -15,9 +29,11 @@ import { AVATAR } from "@/lib/onboarding/config";
  * server, so a tampered browser can't push anything else through.
  */
 
-export const runtime = "nodejs";
-
-const UPLOAD_RULE: RateRule = { name: "avatar", limit: 10, windowMs: 10 * 60_000 };
+const UPLOAD_RULE: RateRule = {
+  name: "avatar",
+  limit: 10,
+  windowMs: 10 * 60_000,
+};
 /** the file plus multipart overhead */
 const MAX_REQUEST_BYTES = AVATAR.maxBytes + 64 * 1024;
 
@@ -35,11 +51,19 @@ export async function POST(request: NextRequest) {
 
     const declared = Number(request.headers.get("content-length") ?? 0);
     if (declared > MAX_REQUEST_BYTES) {
-      throw new AppError("payload_too_large", 413, "Your photo must be smaller than 2 MB.");
+      throw new AppError(
+        "payload_too_large",
+        413,
+        "Your photo must be smaller than 2 MB.",
+      );
     }
     const type = request.headers.get("content-type") ?? "";
     if (!type.toLowerCase().includes("multipart/form-data")) {
-      throw new AppError("unsupported_media_type", 415, "Send the photo as a form upload.");
+      throw new AppError(
+        "unsupported_media_type",
+        415,
+        "Send the photo as a form upload.",
+      );
     }
 
     let file: FormDataEntryValue | null = null;
@@ -52,12 +76,21 @@ export async function POST(request: NextRequest) {
       throw new AppError("missing_file", 400, "Choose a photo to upload.");
     }
     if (file.size > AVATAR.maxBytes) {
-      throw new AppError("payload_too_large", 413, "Your photo must be smaller than 2 MB.");
+      throw new AppError(
+        "payload_too_large",
+        413,
+        "Your photo must be smaller than 2 MB.",
+      );
     }
 
     const bytes = new Uint8Array(await file.arrayBuffer());
     const mime = sniffImage(bytes);
-    if (!mime) throw new AppError("unsupported_image", 415, "Use a PNG, JPG or WebP image.");
+    if (!mime)
+      throw new AppError(
+        "unsupported_image",
+        415,
+        "Use a PNG, JPG or WebP image.",
+      );
 
     const url = await uploadAvatar(userId, bytes, mime);
     return ok({ url });

@@ -17,21 +17,21 @@ const STEPS = [
     key: "focus",
     word: "Focus",
     text: "Pick one goal that matters. Not seven. One.",
-    slide: "/images/story/slide-roadmap.webp",
+    slide: "/images/story/slide-roadmap.jpeg",
     alt: "Roadmap screen",
   },
   {
     key: "execute",
     word: "Execute",
     text: "Do a task every day and send proof. No proof, no progress.",
-    slide: "/images/story/slide-roommind.webp",
+    slide: "/images/story/slide-roommind.jpeg",
     alt: "Upload proof screen",
   },
   {
     key: "achieve",
     word: "Achieve",
     text: "Track your progress daily and finish Day 90 with real work to show.",
-    slide: "/images/story/slide-progress.webp",
+    slide: "/images/story/slide-progress.jpeg",
     alt: "Progress screen",
   },
 ] as const;
@@ -138,14 +138,14 @@ export function PhoneStory({ className }: { className?: string }) {
       className={cn("w-full overflow-x-clip my-12", className)}
     >
       <div className="mx-auto max-w-2xl px-5 text-center">
-        <h1 className="text-3xl font-bold font-heading mb-2 tracking-tight text-secondary-blue md:text-4xl">
+        <h1 className="text-3xl font-bold font-heading mb-2 tracking-tighter text-secondary-blue md:text-4xl">
           What is Result Room
         </h1>
-        <h6 className="text-sm font-body text-gray-800 mb-4">
+        <h6 className="text-xs font-body text-gray-800 mb-4">
           {" "}
           One goal. 90 days. No more “next year.”
         </h6>
-        <p className="text-md font-body leading-relaxed text-[#4a5578]">
+        <p className="text-md font-body leading-relaxed tracking-tighter text-[#4a5578]">
           Result Room is a strict accountability room built to help you focus,
           execute and achieve your goal. You get an AI buddy, a daily system, a
           partner who checks on you, and valuable resources based on your
@@ -184,7 +184,7 @@ export function PhoneStory({ className }: { className?: string }) {
                   <h3 className="mt-3 text-2xl font-bold font-heading tracking-tight text-[#0b1437] md:text-4xl">
                     {s.word}
                   </h3>
-                  <p className="mx-auto mt-4 max-w-xs font-body text-md leading-relaxed text-[#4a5578] md:mx-0 md:text-lg">
+                  <p className="mx-auto mt-4 max-w-xs font-body text-md leading-relaxed tracking-tighter text-[#4a5578] md:mx-0 md:text-lg">
                     {s.text}
                   </p>
                 </div>

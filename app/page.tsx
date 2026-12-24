@@ -12,6 +12,7 @@ import ResultRoomPricing from "@/components/landing/pricing";
 import ResultRoomComparison from "@/components/landing/room-comparison";
 import ResultRoomFaq from "@/components/landing/faq";
 import Footer from "@/components/landing/footer";
+import Testimonials from "@/components/landing/testimonials";
 
 export default function Home() {
   return (
@@ -52,6 +53,7 @@ export default function Home() {
                   </Suspense>
                 }
               />
+              <Testimonials />
               <ResultRoomFaq />
             </main>
             <Footer />

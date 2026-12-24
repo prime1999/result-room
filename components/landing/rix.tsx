@@ -235,11 +235,11 @@ export default function RixFeatures({ roomButton }: { roomButton: ReactNode }) {
       />
       <div className="flex flex-col items-center justify-center text-center mb-8">
         {" "}
-        <h1 className="text-3xl font-bold font-heading mb-2 tracking-tight text-secondary-blue md:text-4xl">
+        <h1 className="text-3xl font-bold font-heading mb-2 tracking-tight text-secondary-blue md:text-4xl flex items-center gap-2">
           Meet{" "}
           <span className="font-deep">
             {" "}
-            <RixBubble className="inline-block w-40" />
+            <RixBubble className="inline-block w-24" />
           </span>{" "}
           <br />
         </h1>
