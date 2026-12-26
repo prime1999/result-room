@@ -16,7 +16,7 @@ const PHONE_DELAY = 1400;
 
 const Hero = () => {
   return (
-    <main>
+    <main className="overflow-x-clip">
       <HeroMotionStyles />
       <div className="flex flex-col lg:flex-row items-center justify-between mx-auto w-11/12">
         <div className="w-full flex flex-col items-center justify-center text-center lg:items-start lg:text-left">
